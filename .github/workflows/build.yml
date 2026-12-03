@@ -1,0 +1,75 @@
+name: Build Android APK + AAB
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+env:
+  # Apna package name yahan badlo (unique hona chahiye)
+  ORG: com.yourname.runner
+  APP_NAME: Endless Runner
+  # AdMob APP ID (abhi Google ka TEST id hai)
+  ADMOB_APP_ID: ca-app-pub-3940256099942544~3347511713
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project (agar zip upload kiya hai)
+        run: |
+          for z in *.zip; do
+            [ -f "$z" ] && unzip -o "$z"
+          done
+          ls -la
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android folder
+        run: |
+          flutter create --platforms=android --org "$ORG" --project-name endless_runner _tmp
+          rm -rf android
+          cp -r _tmp/android ./android
+          rm -rf _tmp
+
+      - name: Patch Android config (AdMob + permissions + minSdk)
+        run: |
+          python3 - <<'PY'
+          import os, re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p).read()
+          perms = '<uses-permission android:name="android.permission.INTERNET"/>\n    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>\n    '
+          s = s.replace('<application', perms + '<application', 1)
+          meta = '\n        <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="%s"/>' % os.environ['ADMOB_APP_ID']
+          s = re.sub(r'(<application[^>]*>)', lambda m: m.group(1) + meta, s, count=1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="%s"' % os.environ['APP_NAME'], s, count=1)
+          open(p, 'w').write(s)
+          PY
+          for f in android/app/build.gradle android/app/build.gradle.kts; do
+            if [ -f "$f" ]; then
+              sed -i 's/minSdk = flutter.minSdkVersion/minSdk = 24/; s/minSdkVersion flutter.minSdkVersion/minSdkVersion 24/' "$f"
+            fi
+          done
+
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - run: flutter build appbundle --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runner-aab
+          path: build/app/outputs/bundle/release/app-release.aab
