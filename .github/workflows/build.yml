@@ -8,7 +8,7 @@ on:
 env:
   # Apna package prefix yahan badlo (Play Store pe unique hona chahiye)
   ORG: com.yourname.runner
-  APP_NAME: Endless Runner
+  APP_NAME: Endless Runner P2
   # AdMob APP ID (abhi Google ka TEST id hai). Real launch se pehle apna daalo.
   ADMOB_APP_ID: ca-app-pub-3940256099942544~3347511713
 
@@ -18,12 +18,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip project (agar zip upload kiya hai)
+      - name: Purani files hatao + runner_v2.zip kholo
         run: |
-          for z in *.zip; do
-            [ -f "$z" ] && unzip -o "$z"
-          done
           ls -la
+          if [ ! -f runner_v2.zip ]; then
+            echo "ERROR: runner_v2.zip repo ke root mein nahi mili"
+            exit 1
+          fi
+          rm -rf lib pubspec.yaml pubspec.lock android
+          unzip -o runner_v2.zip
+          echo "--- PHASE2 CHECK (dono lines dikhni chahiye) ---"
+          grep -c "togglePause" lib/game.dart
+          grep -n "static const bool enabled" lib/ads.dart
 
       - uses: actions/setup-java@v4
         with:
@@ -63,10 +69,13 @@ jobs:
       - run: flutter pub get
       - run: flutter build apk --release
 
+      - name: APK ko run number ka naam do
+        run: cp build/app/outputs/flutter-apk/app-release.apk runner-p2-run${{ github.run_number }}.apk
+
       - uses: actions/upload-artifact@v4
         with:
-          name: runner-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: runner-p2-run${{ github.run_number }}
+          path: runner-p2-run${{ github.run_number }}.apk
 
       - name: Enable KVM
         run: |
@@ -89,10 +98,3 @@ jobs:
             sleep 25
             adb shell pidof ${{ env.ORG }}.endless_runner && echo "=== APP RUNNING OK ===" || echo "=== APP CRASHED / NOT RUNNING ==="
             adb logcat -d | grep -E "FATAL|AndroidRuntime|flutter|Exception|Error" | tail -n 60
-
-      - run: flutter build appbundle --release
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: runner-aab
-          path: build/app/outputs/bundle/release/app-release.aab
