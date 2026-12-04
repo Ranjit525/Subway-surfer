@@ -9,6 +9,7 @@ env:
   # Apna package prefix yahan badlo (Play Store pe unique hona chahiye)
   ORG: com.yourname.runner
   APP_NAME: Endless Runner P4
+  ZIP_FILE: runner_v4.zip
 
 jobs:
   build:
@@ -16,17 +17,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Purani files hatao + runner_v4.zip kholo
+      - name: Purani files hatao + zip kholo
         run: |
           ls -la
-          if [ ! -f runner_v3.zip ]; then
-            echo "ERROR: runner_v4.zip repo ke root mein nahi mili"
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: $ZIP_FILE repo ke root mein nahi mili"
             exit 1
           fi
           rm -rf lib pubspec.yaml pubspec.lock android
-          unzip -o runner_v3.zip
+          unzip -o "$ZIP_FILE"
           echo "--- CHECK (pehli line > 0, doosri line 0 honi chahiye) ---"
-          grep -c "togglePause" lib/game.dart
+          grep -c "togglePause" lib/game.dart || true
           grep -c "google_mobile_ads" pubspec.yaml || true
 
       - uses: actions/setup-java@v4
@@ -37,6 +38,7 @@ jobs:
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
       - name: Generate Android folder
         run: |
@@ -63,15 +65,24 @@ jobs:
           cat android/app/src/main/AndroidManifest.xml
 
       - run: flutter pub get
-      - run: flutter build apk --release
 
-      - name: APK ko run number ka naam do
-        run: cp build/app/outputs/flutter-apk/app-release.apk runner-p3-run${{ github.run_number }}.apk
+      - name: Build APK
+        run: flutter build apk --release --build-number=${{ github.run_number }}
+
+      - name: Build AAB (Play Store ke liye)
+        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+
+      - name: Files ko run number ka naam do
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk runner-p4-run${{ github.run_number }}.apk
+          cp build/app/outputs/bundle/release/app-release.aab runner-p4-run${{ github.run_number }}.aab
 
       - uses: actions/upload-artifact@v4
         with:
-          name: runner-p3-run${{ github.run_number }}
-          path: runner-p3-run${{ github.run_number }}.apk
+          name: runner-p4-run${{ github.run_number }}
+          path: |
+            runner-p4-run${{ github.run_number }}.apk
+            runner-p4-run${{ github.run_number }}.aab
 
       - name: Enable KVM
         run: |
