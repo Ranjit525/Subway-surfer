@@ -8,7 +8,7 @@ on:
 env:
   # Apna package prefix yahan badlo (Play Store pe unique hona chahiye)
   ORG: com.yourname.runner
-  APP_NAME: Endless Runner P3
+  APP_NAME: Endless Runner P4
 
 jobs:
   build:
@@ -16,11 +16,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Purani files hatao + runner_v3.zip kholo
+      - name: Purani files hatao + runner_v4.zip kholo
         run: |
           ls -la
           if [ ! -f runner_v3.zip ]; then
-            echo "ERROR: runner_v3.zip repo ke root mein nahi mili"
+            echo "ERROR: runner_v4.zip repo ke root mein nahi mili"
             exit 1
           fi
           rm -rf lib pubspec.yaml pubspec.lock android
