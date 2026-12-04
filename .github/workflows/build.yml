@@ -6,10 +6,10 @@ on:
   workflow_dispatch:
 
 env:
-  # Apna package name yahan badlo (unique hona chahiye)
+  # Apna package prefix yahan badlo (Play Store pe unique hona chahiye)
   ORG: com.yourname.runner
   APP_NAME: Endless Runner
-  # AdMob APP ID (abhi Google ka TEST id hai)
+  # AdMob APP ID (abhi Google ka TEST id hai). Real launch se pehle apna daalo.
   ADMOB_APP_ID: ca-app-pub-3940256099942544~3347511713
 
 jobs:
@@ -62,12 +62,35 @@ jobs:
 
       - run: flutter pub get
       - run: flutter build apk --release
-      - run: flutter build appbundle --release
 
       - uses: actions/upload-artifact@v4
         with:
           name: runner-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Smoke test on emulator (crash log yahin dikhega)
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r build/app/outputs/flutter-apk/app-release.apk
+            adb logcat -c
+            adb shell monkey -p ${{ env.ORG }}.endless_runner -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb shell pidof ${{ env.ORG }}.endless_runner && echo "=== APP RUNNING OK ===" || echo "=== APP CRASHED / NOT RUNNING ==="
+            adb logcat -d | grep -E "FATAL|AndroidRuntime|flutter|Exception|Error" | tail -n 60
+
+      - run: flutter build appbundle --release
 
       - uses: actions/upload-artifact@v4
         with:
